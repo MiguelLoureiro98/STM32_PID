@@ -31,6 +31,8 @@
 #ifndef __PID_H__
 #define __PID_H__
 
+#include <stdint.h>
+
 /*********************************************************************
 *
 * @struct PID controller struct. 
@@ -84,8 +86,16 @@ typedef struct _PID PID;
 * @param[in] umax Maximum allowable control action.
 * @param[in] Ts Controller sampling time.
 *
+* @returns Error code. 0 means no errors.
+*   The remaining error codes are:
+*       - 00000001 - Kp < 0
+*       - 00000010 - Ki < 0
+*       - 00000100 - Kd < 0
+*       - 00001000 - umin >= umax
+*       - 00010000 - sampling time < 0
+*
 ******************************/
-void PID_init(PID* controller, double Kp, double Ki, double Kd, double tau, double umin, double umax, double Ts);
+uint8_t PID_init(PID* controller, double Kp, double Ki, double Kd, double tau, double umin, double umax, double Ts);
 
 /**********************************************************
 *
