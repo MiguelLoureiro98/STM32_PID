@@ -31,7 +31,7 @@ void _update_Tt(PID* controller){
 
     else{
 
-        controller->Tt = (controller->Kp == 0.0 || controller->Kd == 0.0) ? sqrt(1.0 / controller->Ki) : sqrt((controller->Kp / controller->Ki) * (controller->Kd / controller->Kp));
+        controller->Tt = (controller->Kd == 0.0) ? sqrt(1.0 / fabs(controller->Ki)) : sqrt(fabs(controller->Kd / controller->Ki));
 
     }
 
@@ -41,7 +41,10 @@ void _update_Tt(PID* controller){
 
 // Initialise controller parameters and internal variables.
 
-void PID_init(PID* controller, double Kp, double Ki, double Kd, double tau, double umin, double umax, double Ts){
+uint8_t PID_init(PID* controller, double Kp, double Ki, double Kd, double tau, double umin, double umax, double Ts){
+
+    // For error checks. 0 means no errors were detected.
+    uint8_t error_code = 0b00000000;
 
     // Parameters.
 
@@ -64,7 +67,14 @@ void PID_init(PID* controller, double Kp, double Ki, double Kd, double tau, doub
     controller->uv = 0.0;
     controller->past_uv = 0.0;
 
-    return;
+    // Error checks.
+    error_code |= (controller->Kp < 0.0) ? 0b00000001 : 0b00000000;
+    error_code |= (controller->Ki < 0.0) ? 0b00000010 : 0b00000000;
+    error_code |= (controller->Kd < 0.0) ? 0b00000100 : 0b00000000;
+    error_code |= (controller->umin >= controller->umax) ? 0b00001000 : 0b00000000;
+    error_code |= (controller->Ts < 0) ? 0b00010000 : 0b00000000;
+
+    return error_code;
 
 };
 

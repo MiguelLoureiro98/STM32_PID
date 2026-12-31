@@ -1,10 +1,17 @@
 #include "PID.h"
 #include <criterion/criterion.h>
-//#include <criterion/parameterized.h>
+#include <criterion/parameterized.h>
+#include <criterion/new/assert.h>
+
+//#define INIT_INTERNAL_VALUE 0.0
+#define INIT_DEFAULT_Tt 1.0
+#define INIT_PARAM_SIZE 12
+#define EPSILON 0.00001
+#undef I // To prevent name clash with controller.I; complex numbers aren't relevant in this context.
 
 TestSuite(getset_tests);
 
-/*struct init_test_params {
+struct init_test_params {
 
     double Kp;
     double Ki;
@@ -13,39 +20,63 @@ TestSuite(getset_tests);
     double umin;
     double umax;
     double Ts;
+    double expected_Tt;
 
 };
 
-ParameterizedTestParameters(getset_tests, init){
+ParameterizedTestParameters(getset_tests, init_easy){
 
-    static struct init_test_params params[2];
+    static struct init_test_params params[INIT_PARAM_SIZE] = {{0.0, 0.0, 0.0, 0.0, -1.0, 1.0, 1.0, INIT_DEFAULT_Tt},
+                                                              {3.6, 0.0, 0.0, 0.2, 0.0, 1.0, 0.05, INIT_DEFAULT_Tt},
+                                                              {0.0, 0.0, 6.7, 0.01, -1.0, 0.0, 50.0, INIT_DEFAULT_Tt},
+                                                              {2.5, 0.0, 0.5, 1.0, -2.0, 1.0, 0.1, INIT_DEFAULT_Tt},
+                                                              {0.0, 2.0, 2.0, 1.5, -1.0, 2.0, 10.0, 1.0}, // not a good test - must not be the default
+                                                              {5.2, 0.25, 0.0, 0.5, 0.0, 5.0, 0.5, 2.0},
+                                                              {0.0, 1.0 / 9.0, 0.0, 2.0, -3.0, 0.0, 0.01, 3.0},
+                                                              {1.8, 2.0, 18.0, 0.8, -2.6, 6.4, 0.2, 3.0},
+                                                              {0.0, 2.0, 3.0, 1.5, -1.0, 2.0, 10.0, 1.2247449},
+                                                              {5.2, 4.0, 0.0, 0.5, 0.0, 5.0, 0.5, 0.5},
+                                                              {0.0, 9.0, 0.0, 2.0, -3.0, 0.0, 0.01, 1.0 / 3.0},
+                                                              {1.8, 16.0, 1.0, 0.8, -2.6, 6.4, 0.2, 0.25}};
+
     size_t nb_params = sizeof(params) / sizeof(struct init_test_params);
 
     return cr_make_param_array(struct init_test_params, params, nb_params);
 
-}*/
+}
 
-Test(getset_tests, init){
+ParameterizedTest(struct init_test_params *params, getset_tests, init_easy){
 
     PID controller;
 
-    PID_init(&controller, 0.0, 0.0, 0.0, 0.0, -1.0, 1.0, 1.0);
+    PID_init(&controller, 
+             params->Kp, 
+             params->Ki, 
+             params->Kd, 
+             params->tau, 
+             params->umin, 
+             params->umax, 
+             params->Ts);
 
-    cr_assert(get_Kp(&controller) == 0.0, "Failed to initialise Kp.\n");
-    cr_assert(get_Ki(&controller) == 0.0, "Failed to initialise Ki.\n");
-    cr_assert(get_Kd(&controller) == 0.0, "Failed to initialise Kd.\n");
-    cr_assert(controller.tau == 0.0, "Failed to initialise tau.\n");
-    cr_assert(controller.Ts == 1.0, "Failed to initialise Ts.\n");
-    cr_assert(controller.umin == -1.0, "Failed to initialise umin.\n");
-    cr_assert(controller.umax == 1.0, "Failed to initialise umax.\n");
-    cr_assert(controller.Tt == 1.0, "Tt - wrong default value\n.");
+    // Test for the correct initialisation of internal values (should always be zero).
+    cr_assert(zero(dbl, controller.u), "Initial control action not set to zero.\n");    
+    cr_assert(zero(dbl, controller.I), "Integral term is not set to zero.\n");
+    cr_assert(zero(dbl, controller.D), "Derivative term is not set to zero.\n");
+    cr_assert(zero(dbl, controller.past_y), "Past measurement value is not set to zero.\n");
+    cr_assert(zero(dbl, controller.past_e), "Past error value is not set to zero.\n");
+    cr_assert(zero(dbl, controller.uv), "Difference between saturated and unsaturated control action is not set to zero.\n");
+    cr_assert(zero(dbl, controller.past_uv), "Past difference between saturated and unsaturated control action is not set to zero.\n");
 
-    cr_assert(controller.u == 0.0, "u does not default to 0.\n");
-    cr_assert(controller.I == 0.0, "I does not default to 0.\n");
-    cr_assert(controller.D == 0.0, "D does not default to 0.\n");
-    cr_assert(controller.past_y == 0.0, "past_y does not default to 0.\n");
-    cr_assert(controller.past_e == 0.0, "past_e does not default to 0.\n");
-    cr_assert(controller.uv == 0.0, "uv does not default to 0.\n");
-    cr_assert(controller.past_uv == 0.0, "past_uv does not default to 0.\n");
+    // Test for the initialised parameters.
+    cr_assert(eq(dbl, get_Kp(&controller), params->Kp), "Kp not set correctly.\n");
+    cr_assert(eq(dbl, get_Ki(&controller), params->Ki), "Ki not set correctly.\n");
+    cr_assert(eq(dbl, get_Kd(&controller), params->Kd), "Kd not set correctly.\n");
+    cr_assert(eq(dbl, controller.tau, params->tau), "tau not set correctly.\n");
+    cr_assert(eq(dbl, controller.Ts, params->Ts), "Ts not set correctly.\n");
+    cr_assert(eq(dbl, controller.umin, params->umin), "umin not set correctly.\n");
+    cr_assert(eq(dbl, controller.umax, params->umax), "umax not set correctly.\n");
+
+    // Test for Tt.
+    cr_assert(epsilon_eq(dbl, controller.Tt, params->expected_Tt, EPSILON), "Tt not computed correctly.\n");
 
 }
