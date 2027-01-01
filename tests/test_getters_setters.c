@@ -5,6 +5,7 @@
 
 #define INIT_DEFAULT_Tt 1.0
 #define INIT_PARAM_SIZE 14
+#define INIT_ERRORS_SIZE 15
 #define EPSILON 0.00001
 #undef I // To prevent name clash with controller.I; complex numbers aren't relevant in this context.
 
@@ -83,5 +84,55 @@ ParameterizedTest(struct init_test_params *params, getset_tests, init_easy){
 
     // Test error codes (no errors should be thrown).
     cr_assert(eq(u8, error_codes, 0b00000000), "Errors thrown when they shouldn't.\n");
+
+}
+
+struct init_test_errors{
+
+    struct init_test_params test_params;
+    uint8_t error_code;
+
+};
+
+ParameterizedTestParameters(getset_tests, init_errors){
+
+    static struct init_test_errors errors[INIT_ERRORS_SIZE] = {{{-5.0, 0.0, 0.0, 0.0, -1.0, 1.0, 1.0, INIT_DEFAULT_Tt}, 0b00000001}, // Kp < 0
+                                                               {{0.0, -1.0 / 9.0, 0.0, 2.0, -3.0, 0.0, 0.01, 3.0}, 0b00000010}, // Ki < 0; Tt computed from Ki
+                                                               {{0.0, -1.0, 25.0, 0.7, 0.0, 0.2, 20.0, 5.0}, 0b00000010}, // Ki < 0; Tt computed from Ki and Kd
+                                                               {{1.8, 2.0, -18.0, 0.8, -2.6, 6.4, 0.2, 3.0}, 0b00000100}, // Kd < 0; Tt computed from Ki and Kd
+                                                               {{1.8, 2.0, 18.0, 0.8, 2.0, 1.0, 0.2, 3.0}, 0b00001000}, // umin > umax; umin > 0, umax > 0
+                                                               {{1.8, 2.0, 18.0, 0.8, 5.0, 0.0, 0.2, 3.0}, 0b00001000}, // umin > umax; umin > 0, umax == 0
+                                                               {{1.8, 2.0, 18.0, 0.8, 3.2, -1.6, 0.2, 3.0}, 0b00001000}, // umin > umax; umin > 0, umax < 0
+                                                               {{1.8, 2.0, 18.0, 0.8, 0.0, -1.6, 0.2, 3.0}, 0b00001000}, // umin > umax; umin == 0, umax < 0
+                                                               {{1.8, 2.0, 18.0, 0.8, -0.9, -1.6, 0.2, 3.0}, 0b00001000}, // umin > umax; umin < 0, umax < 0
+                                                               {{1.8, 2.0, 18.0, 0.8, -1.0, -1.0, 0.2, 3.0}, 0b00001000}, // umin == umax; negative values
+                                                               {{1.8, 2.0, 18.0, 0.8, 3.0, 3.0, 0.2, 3.0}, 0b00001000}, // umin == umax; positive values
+                                                               {{1.8, 2.0, 18.0, 0.8, 0.0, 0.0, 0.2, 3.0}, 0b00001000}, // umin == umax; zero values
+                                                               {{1.8, 16.0, 1.0, 0.8, -2.6, 6.4, -0.2, 0.25}, 0b00010000}, // Ts < 0
+                                                               {{1.8, 16.0, 1.0, 0.8, -2.6, 6.4, 0.0, 0.25}, 0b00010000}, // Ts < 0
+                                                               {{0.3, 0.25, 0.0, -0.5, 0.0, 5.0, 0.5, 2.0}, 0b00100000}}; // tau < 0
+
+    size_t nb_params = sizeof(errors) / sizeof(struct init_test_errors);
+
+    return cr_make_param_array(struct init_test_errors, errors, nb_params);
+
+}
+
+ParameterizedTest(struct init_test_errors *params, getset_tests, init_errors){
+
+    PID controller;
+    uint8_t error_codes;
+
+    error_codes = PID_init(&controller,
+                           params->test_params.Kp,
+                           params->test_params.Ki,
+                           params->test_params.Kd,
+                           params->test_params.tau,
+                           params->test_params.umin,
+                           params->test_params.umax,
+                           params->test_params.Ts);
+
+    // Test error codes.
+    cr_assert(eq(u8, error_codes, params->error_code, "Wrong errors raised.\n"));
 
 }

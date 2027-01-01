@@ -92,7 +92,8 @@ typedef struct _PID PID;
 *       - 00000010 - Ki < 0
 *       - 00000100 - Kd < 0
 *       - 00001000 - umin >= umax
-*       - 00010000 - sampling time < 0
+*       - 00010000 - sampling time <= 0
+*       - 00100000 - tau < 0
 *
 ******************************/
 uint8_t PID_init(PID* controller, double Kp, double Ki, double Kd, double tau, double umin, double umax, double Ts);

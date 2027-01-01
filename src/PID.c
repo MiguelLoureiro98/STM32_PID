@@ -72,7 +72,8 @@ uint8_t PID_init(PID* controller, double Kp, double Ki, double Kd, double tau, d
     error_code |= (controller->Ki < 0.0) ? 0b00000010 : 0b00000000;
     error_code |= (controller->Kd < 0.0) ? 0b00000100 : 0b00000000;
     error_code |= (controller->umin >= controller->umax) ? 0b00001000 : 0b00000000;
-    error_code |= (controller->Ts < 0) ? 0b00010000 : 0b00000000;
+    error_code |= (controller->Ts <= 0) ? 0b00010000 : 0b00000000;
+    error_code |= (controller->tau < 0) ? 0b00100000 : 0b00000000;
 
     return error_code;
 
